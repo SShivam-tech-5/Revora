@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <!-- Dark Slate Squircle Background -->
+  <rect width="32" height="32" rx="8" fill="#0F172A"/>
+  
+  <!-- Outer Blue Glow Ring Accent -->
+  <rect x="0.5" y="0.5" width="31" height="31" rx="7.5" stroke="#2563EB" stroke-opacity="0.3"/>
+  
+  <!-- Revora 'R' Monogram Base -->
+  <path d="M8 7C8 6.44772 8.44772 6 9 6H17C20.3137 6 23 8.68629 23 12C23 14.5224 21.4429 16.6806 19.2312 17.5516L24.3688 25.258C24.7397 25.8143 24.3413 26.5714 23.6738 26.5714H20.404C19.9881 26.5714 19.6019 26.3339 19.4124 25.9619L15.35 18H11.5V26C11.5 26.5523 11.0523 27 10.5 27H9C8.44772 27 8 26.5523 8 26V7Z" fill="#2563EB"/>
+  
+  <!-- Counter cutout in top bowl -->
+  <path d="M11.5 9.5H16.5C17.8807 9.5 19 10.6193 19 12C19 13.3807 17.8807 14.5 16.5 14.5H11.5V9.5Z" fill="#0F172A"/>
+  
+  <!-- Forward Velocity Arrow Cutting Through in White -->
+  <path d="M6 13.5H25.5M25.5 13.5L20.5 9M25.5 13.5L20.5 18" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

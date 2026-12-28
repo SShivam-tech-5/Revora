@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 36" fill="none">
+  <!-- Icon Mark (36x36) -->
+  <g transform="translate(0, 0)">
+    <!-- Icon Container -->
+    <rect width="36" height="36" rx="10" fill="#2563EB"/>
+    
+    <!-- Inner Monogram R in White -->
+    <path d="M10 8.5C10 7.94772 10.4477 7.5 11 7.5H19.5C23.0899 7.5 26 10.4101 26 14C26 16.7329 24.3114 19.0723 21.9138 20.0192L27.4206 28.2794C27.818 28.8755 27.3912 29.6875 26.6766 29.6875H23.1802C22.7356 29.6875 22.3226 29.4335 22.12 29.0357L17.7778 20.5H13.75V28.6875C13.75 29.2398 13.3023 29.6875 12.75 29.6875H11C10.4477 29.6875 10 29.2398 10 28.6875V8.5Z" fill="#FFFFFF"/>
+    
+    <!-- Inner Bowl Cutout -->
+    <path d="M13.75 11.25H19C20.5188 11.25 21.75 12.4812 21.75 14C21.75 15.5188 20.5188 16.75 19 16.75H13.75V11.25Z" fill="#2563EB"/>
+    
+    <!-- Forward Kinetic Arrow -->
+    <path d="M7 15.5H28M28 15.5L22.5 10.5M28 15.5L22.5 20.5" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  
+  <!-- Wordmark 'REVORA' -->
+  <text x="48" y="25" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="800" letter-spacing="-0.5" fill="#0F172A">
+    Revora
+  </text>
+  
+  <!-- PRO Badge -->
+  <rect x="122" y="11" width="34" height="17" rx="4" fill="#F1F5F9" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="128" y="23" font-family="ui-monospace, monospace" font-size="9" font-weight="700" fill="#475569" letter-spacing="0.5">
+    PRO
+  </text>
+</svg>
