@@ -1,9 +1,0 @@
-**/node_modules
-**/.env
-**/.env.*
-!backend/.env.example
-!frontend/.env.example
-frontend/dist
-.git
-.vscode
-*.log
