@@ -4,7 +4,7 @@ import { ToastProvider } from "./context/ToastContext";
 import NotFound from "./components/NotFound";
 import Shell from "./components/Shell";
 
-import Landing from "./pages/Landing";
+import Landing from "./pages/landing";
 import Login from "./pages/auth/Login";
 import Register from "./pages/auth/Register";
 import AcceptInvite from "./pages/auth/AcceptInvite";
