@@ -19,8 +19,8 @@ function validateEnv() {
     if (!process.env.GEMINI_API_KEY) {
       console.warn("[Startup Warning] GEMINI_API_KEY is not set; AI security analysis will hold flagged content.");
     }
-    if (!process.env.MAIL_USER || !process.env.MAIL_PASSWORD) {
-      console.warn("[Startup Warning] MAIL_USER / MAIL_PASSWORD not set; email notifications and invites will fail.");
+    if (!process.env.BREVO_API_KEY && (!process.env.MAIL_USER || !process.env.MAIL_PASSWORD)) {
+      console.warn("[Startup Warning] Neither BREVO_API_KEY nor MAIL_USER/MAIL_PASSWORD is set; email notifications and invites will fail.");
     }
     if (
       !process.env.CLOUDINARY_CLOUD_NAME ||

@@ -11,7 +11,7 @@ export default function Banner({ children, variant = "info", onClose, className 
   return (
     <div className={`flex items-start gap-3 rounded-lg border px-4 py-3 text-sm font-medium ${cls} ${className}`}>
       <Icon className="h-4 w-4 mt-0.5 shrink-0" />
-      <span className="flex-1">{children}</span>
+      <span className="flex-1 min-w-0">{children}</span>
       {onClose && <button onClick={onClose} className="opacity-60 hover:opacity-100 ml-2"><X className="h-4 w-4" /></button>}
     </div>
   );

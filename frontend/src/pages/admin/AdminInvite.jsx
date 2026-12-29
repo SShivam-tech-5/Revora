@@ -161,7 +161,7 @@ export default function AdminInvite() {
                     : `Invitation created, but email delivery failed`}
                 </p>
                 {result.emailError && (
-                  <p className="text-rose-700 font-medium">{result.emailError}</p>
+                  <p className="text-rose-700 font-medium break-words">{result.emailError}</p>
                 )}
                 <p>
                   Expires {new Date(result.expiresAt).toLocaleString()}
@@ -173,8 +173,8 @@ export default function AdminInvite() {
                   </p>
                 )}
                 {result.inviteUrl && (
-                  <div className="pt-2 flex items-center gap-2">
-                    <code className="flex-1 truncate text-[11px] bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-700">
+                  <div className="pt-2 flex items-center gap-2 min-w-0">
+                    <code className="flex-1 min-w-0 truncate text-[11px] bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-700">
                       {result.inviteUrl}
                     </code>
                     <button
@@ -184,7 +184,7 @@ export default function AdminInvite() {
                         setCopiedLink(true);
                         setTimeout(() => setCopiedLink(false), 1500);
                       }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 font-semibold"
+                      className="shrink-0 whitespace-nowrap inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 font-semibold"
                     >
                       {copiedLink ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
                       {copiedLink ? "Copied" : "Copy Link"}

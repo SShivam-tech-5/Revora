@@ -1,9 +1,29 @@
+const axios = require("axios");
 const nodemailer = require("nodemailer");
 
 let transporter = null;
 let lastConfigKey = null;
 
+function parseSender(rawFrom, fallbackEmail) {
+  const value = String(rawFrom || "").trim();
+  const match = value.match(/^(.+?)\s*<([^>]+)>$/);
+  if (match) {
+    return {
+      name: match[1].replace(/^["']|["']$/g, "").trim(),
+      email: match[2].trim(),
+    };
+  }
+  if (value.includes("@")) {
+    return { name: "Revora", email: value };
+  }
+  if (fallbackEmail && fallbackEmail.includes("@")) {
+    return { name: "Revora", email: fallbackEmail.trim() };
+  }
+  return { name: "Revora", email: "" };
+}
+
 function getMailConfig() {
+  const brevoApiKey = (process.env.BREVO_API_KEY || "").trim();
   const host = (process.env.MAIL_HOST || "smtp.gmail.com").trim();
   const port = Number(process.env.MAIL_PORT || 587);
   const secure = String(process.env.MAIL_SECURE || "").toLowerCase() === "true" || port === 465;
@@ -11,11 +31,16 @@ function getMailConfig() {
   // Gmail App Passwords are 16 chars often copied with spaces ("xxxx xxxx xxxx xxxx")
   const pass = (process.env.MAIL_PASSWORD || "").replace(/\s+/g, "");
   const from = (process.env.MAIL_FROM || (user ? `Revora <${user}>` : "Revora <no-reply@revora.app>")).trim();
-  return { host, port, secure, user, pass, from };
+  const provider = brevoApiKey ? "brevo" : "smtp";
+  const sender = parseSender(process.env.MAIL_FROM, user);
+  return { provider, brevoApiKey, host, port, secure, user, pass, from, sender };
 }
 
 function isMailConfigured() {
   const cfg = getMailConfig();
+  if (cfg.provider === "brevo") {
+    return Boolean(cfg.brevoApiKey && cfg.sender.email);
+  }
   return Boolean(cfg.host && cfg.user && cfg.pass);
 }
 
@@ -23,6 +48,20 @@ function maskEmailAddress(email) {
   const [local, domain] = String(email || "").split("@");
   if (!domain) return email ? "***" : "";
   return `${local.slice(0, 2)}***@${domain}`;
+}
+
+function sanitiseBrevoError(err, apiKey) {
+  const status = err?.response?.status;
+  const apiMsg = err?.response?.data?.message || err?.response?.data?.code || "";
+  let safe = String(apiMsg || err?.message || "Brevo API request failed");
+  if (apiKey) safe = safe.split(apiKey).join("[REDACTED]");
+  if (status === 401) {
+    return "Brevo API authentication failed. Verify BREVO_API_KEY is a valid v3 API key.";
+  }
+  if (status === 400 && /sender|from/i.test(safe)) {
+    return `Brevo sender rejected: ${safe}. Verify MAIL_FROM matches a verified sender in your Brevo account.`;
+  }
+  return (status ? `Brevo API error (${status}): ${safe}` : safe).slice(0, 260);
 }
 
 function sanitiseSmtpError(err) {
@@ -71,17 +110,70 @@ function getTransporter() {
   return transporter;
 }
 
+async function verifyBrevoConnection(cfg) {
+  if (!cfg.sender.email) {
+    return {
+      configured: false,
+      verified:   false,
+      provider:   "brevo",
+      host:       "api.brevo.com",
+      port:       443,
+      secure:     true,
+      userMasked: "",
+      error:      "BREVO_API_KEY is set, but MAIL_FROM (or MAIL_USER) is missing. Set MAIL_FROM to a verified Brevo sender email.",
+    };
+  }
+
+  try {
+    await axios.get("https://api.brevo.com/v3/account", {
+      headers: {
+        "api-key": cfg.brevoApiKey,
+        accept: "application/json",
+      },
+      timeout: 10000,
+    });
+    return {
+      configured: true,
+      verified:   true,
+      provider:   "brevo",
+      host:       "api.brevo.com",
+      port:       443,
+      secure:     true,
+      userMasked: maskEmailAddress(cfg.sender.email),
+      error:      null,
+    };
+  } catch (err) {
+    const safeError = sanitiseBrevoError(err, cfg.brevoApiKey);
+    console.error("[Mail] Brevo verify failed:", safeError);
+    return {
+      configured: true,
+      verified:   false,
+      provider:   "brevo",
+      host:       "api.brevo.com",
+      port:       443,
+      secure:     true,
+      userMasked: maskEmailAddress(cfg.sender.email),
+      error:      safeError,
+    };
+  }
+}
+
 async function verifyMailConnection() {
   const cfg = getMailConfig();
+  if (cfg.provider === "brevo") {
+    return verifyBrevoConnection(cfg);
+  }
+
   if (!isMailConfigured()) {
     return {
       configured: false,
       verified:   false,
+      provider:   "smtp",
       host:       cfg.host,
       port:       cfg.port,
       secure:     cfg.secure,
       userMasked: maskEmailAddress(cfg.user),
-      error:      "Gmail SMTP is not configured. Set MAIL_HOST, MAIL_PORT, MAIL_USER, and MAIL_PASSWORD (Gmail App Password) in backend/.env.",
+      error:      "Email is not configured. Set BREVO_API_KEY + MAIL_FROM (recommended on Render Free) or MAIL_HOST, MAIL_PORT, MAIL_USER, and MAIL_PASSWORD.",
     };
   }
 
@@ -91,6 +183,7 @@ async function verifyMailConnection() {
     return {
       configured: true,
       verified:   true,
+      provider:   "smtp",
       host:       cfg.host,
       port:       cfg.port,
       secure:     cfg.secure,
@@ -103,12 +196,61 @@ async function verifyMailConnection() {
     return {
       configured: true,
       verified:   false,
+      provider:   "smtp",
       host:       cfg.host,
       port:       cfg.port,
       secure:     cfg.secure,
       userMasked: maskEmailAddress(cfg.user),
       error:      safeError,
     };
+  }
+}
+
+async function sendViaBrevo(cfg, { to, subject, text, html }) {
+  if (!cfg.sender.email) {
+    const err = new Error("MAIL_FROM (or MAIL_USER) must be set to a verified Brevo sender email.");
+    err.code = "MAIL_NOT_CONFIGURED";
+    throw err;
+  }
+
+  const recipient = String(to).trim();
+  const payload = {
+    sender: cfg.sender.name
+      ? { name: cfg.sender.name, email: cfg.sender.email }
+      : { email: cfg.sender.email },
+    replyTo: { email: cfg.sender.email },
+    to: [{ email: recipient }],
+    subject,
+    ...(html ? { htmlContent: html } : {}),
+    ...(text ? { textContent: text } : {}),
+  };
+
+  try {
+    const { data } = await axios.post("https://api.brevo.com/v3/smtp/email", payload, {
+      headers: {
+        "api-key": cfg.brevoApiKey,
+        accept: "application/json",
+        "content-type": "application/json",
+      },
+      timeout: 15000,
+    });
+
+    const messageId = data?.messageId || "";
+    console.log(`[Mail:Brevo] Delivered "${subject}" to ${maskEmailAddress(recipient)} (${messageId || "OK"})`);
+
+    return {
+      sent:      true,
+      messageId,
+      response:  "Brevo API OK",
+      accepted:  [recipient],
+      rejected:  [],
+    };
+  } catch (err) {
+    const safeError = sanitiseBrevoError(err, cfg.brevoApiKey);
+    console.error(`[Mail:Brevo] Failed sending "${subject}" to ${maskEmailAddress(recipient)}:`, safeError);
+    const wrapped = new Error(safeError);
+    wrapped.code = err?.response?.status ? `BREVO_${err.response.status}` : (err.code || "BREVO_SEND_FAILED");
+    throw wrapped;
   }
 }
 
@@ -119,14 +261,18 @@ async function sendMail({ to, subject, text, html }) {
     throw err;
   }
 
+  const cfg = getMailConfig();
+  if (cfg.provider === "brevo") {
+    return sendViaBrevo(cfg, { to, subject, text, html });
+  }
+
   const tx = getTransporter();
   if (!tx) {
-    const err = new Error("Gmail SMTP is not configured. Set MAIL_HOST, MAIL_USER, and MAIL_PASSWORD in backend/.env.");
+    const err = new Error("Email is not configured. Set BREVO_API_KEY + MAIL_FROM or MAIL_HOST, MAIL_USER, and MAIL_PASSWORD.");
     err.code = "MAIL_NOT_CONFIGURED";
     throw err;
   }
 
-  const cfg = getMailConfig();
   try {
     const info = await tx.sendMail({
       from:    cfg.from,
