@@ -1,0 +1,18 @@
+{
+  "name": "revora-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Revora client/project collaboration platform (frontend + backend + ai-agent)",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "install:backend": "npm --prefix backend install",
+    "install:frontend": "npm --prefix frontend install",
+    "install:all": "npm --prefix backend install && npm --prefix frontend install",
+    "build": "npm --prefix frontend run build",
+    "build:all": "npm --prefix backend install && npm --prefix frontend install && npm --prefix frontend run build",
+    "start": "npm --prefix backend start",
+    "seed:admin": "npm --prefix backend run seed:admin"
+  }
+}
