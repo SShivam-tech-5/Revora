@@ -111,9 +111,9 @@ function initSocket(io) {
         const recipient = await User.findById(recipientId).select("role");
         if (!recipient) return socket.emit("socket:error", { message: "Recipient not found" });
 
-        // Security: clients can only DM admins; admins can DM anyone
-        if (sender.role === "client" && recipient.role !== "admin") {
-          return socket.emit("socket:error", { message: "Clients can only message admins" });
+        // Security: clients & developers can only DM admins; admins can DM anyone
+        if (sender.role !== "admin" && recipient.role !== "admin") {
+          return socket.emit("socket:error", { message: "Direct messages are only supported with admins" });
         }
 
         const dm = await DirectMessage.create({

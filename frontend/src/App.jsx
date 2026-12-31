@@ -19,6 +19,7 @@ import AdminDMInbox from "./pages/admin/AdminDMInbox";
 import AdminAIMonitor from "./pages/admin/AdminAIMonitor";
 
 import DeveloperOverview from "./pages/developer/DeveloperOverview";
+import DeveloperMessages from "./pages/developer/DeveloperMessages";
 import ClientOverview from "./pages/client/ClientOverview";
 
 import ProjectList from "./pages/shared/ProjectList";
@@ -51,6 +52,7 @@ export default function App() {
             {/* Developer */}
             <Route path="/developer" element={<Shell roles={["developer"]}><DeveloperOverview /></Shell>} />
             <Route path="/developer/projects" element={<Shell roles={["developer"]}><ProjectList /></Shell>} />
+            <Route path="/developer/messages" element={<Shell roles={["developer"]}><DeveloperMessages /></Shell>} />
 
             {/* Client */}
             <Route path="/client" element={<Shell roles={["client"]}><ClientOverview /></Shell>} />

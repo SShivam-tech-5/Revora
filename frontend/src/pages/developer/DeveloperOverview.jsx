@@ -22,7 +22,7 @@ import {
   Bell,
   Laptop
 } from "lucide-react";
-import { dashboardApi } from "../../api/endpoints";
+import { dashboardApi, dmApi } from "../../api/endpoints";
 import { Spinner } from "../../components/ui";
 import { StatusBadge } from "../../components/PipelineRail";
 import { useAuth } from "../../context/AuthContext";
@@ -183,13 +183,21 @@ export default function DeveloperOverview() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("all");
+  const [unreadMessages, setUnreadMessages] = useState(0);
 
   useEffect(() => {
     let mounted = true;
-    dashboardApi
-      .developer()
-      .then(({ data }) => {
-        if (mounted) setData(data.data);
+    Promise.allSettled([
+      dashboardApi.developer(),
+      dmApi.listThreads(),
+    ])
+      .then(([dashRes, dmRes]) => {
+        if (!mounted) return;
+        if (dashRes.status === "fulfilled") setData(dashRes.value.data.data);
+        if (dmRes.status === "fulfilled") {
+          const total = (dmRes.value.data?.data || []).reduce((sum, t) => sum + (t.unread || 0), 0);
+          setUnreadMessages(total);
+        }
       })
       .finally(() => {
         if (mounted) setLoading(false);
@@ -250,6 +258,18 @@ export default function DeveloperOverview() {
 
           {/* Quick Header Actions */}
           <div className="flex flex-wrap items-center gap-3">
+            <Link
+              to="/developer/messages"
+              className="inline-flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold px-4 py-2.5 rounded-xl transition-all"
+            >
+              <MessageCircle className="h-3.5 w-3.5 text-emerald-400" />
+              Admin Messages
+              {unreadMessages > 0 && (
+                <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-red-500 text-white text-[10px] font-bold leading-none">
+                  {unreadMessages > 99 ? "99+" : unreadMessages}
+                </span>
+              )}
+            </Link>
             <Link
               to="/notifications"
               className="inline-flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold px-4 py-2.5 rounded-xl transition-all"
@@ -443,7 +463,29 @@ export default function DeveloperOverview() {
         <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 font-mono mb-3">
           Developer Toolbelt & Fast Actions
         </h3>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <Link
+            to="/developer/messages"
+            className="p-3.5 rounded-xl bg-white border border-slate-200 hover:border-blue-400 hover:shadow-xs transition-all flex items-center gap-3 group"
+          >
+            <div className="h-8 w-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+              <MessageCircle className="h-4 w-4" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <span className="font-bold text-xs text-slate-800 flex items-center gap-1.5 group-hover:text-blue-600 transition-colors">
+                Admin Messages
+                {unreadMessages > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-red-500 text-white text-[10px] font-bold leading-none">
+                    {unreadMessages > 99 ? "99+" : unreadMessages}
+                  </span>
+                )}
+              </span>
+              <span className="text-[11px] text-slate-400 block truncate">
+                Direct chat with admins
+              </span>
+            </div>
+          </Link>
+
           <Link
             to="/developer/projects"
             className="p-3.5 rounded-xl bg-white border border-slate-200 hover:border-blue-400 hover:shadow-xs transition-all flex items-center gap-3 group"

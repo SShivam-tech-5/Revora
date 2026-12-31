@@ -12,23 +12,46 @@ function sanitiseUser(user) {
   };
 }
 
-/** GET /dm/threads — admin only: list all client threads with last message + unread count */
+/** GET /dm/threads — admin & developer: list DM threads with last message + unread count */
 async function listThreads(req, res) {
-  const adminId = req.user._id;
+  const me = req.user._id;
+  const isAdmin = req.user.role === "admin";
+
+  const match = {
+    $or: [{ recipient: me }, { sender: me }],
+  };
+
+  // Non-admins NEVER see AI-blocked messages from the other party (can see own held messages)
+  if (!isAdmin) {
+    match.$and = [
+      {
+        $or: [
+          { isBlocked: { $ne: true } },
+          { sender: me },
+        ],
+      },
+    ];
+  }
 
   const threads = await DirectMessage.aggregate([
-    { $match: { $or: [{ recipient: adminId }, { sender: adminId }] } },
+    { $match: match },
     { $sort: { createdAt: -1 } },
     {
       $group: {
         _id: {
-          $cond: [{ $eq: ["$sender", adminId] }, "$recipient", "$sender"],
+          $cond: [{ $eq: ["$sender", me] }, "$recipient", "$sender"],
         },
         lastMessage: { $first: "$$ROOT" },
         unread: {
           $sum: {
             $cond: [
-              { $and: [{ $eq: ["$recipient", adminId] }, { $eq: ["$read", false] }] },
+              {
+                $and: [
+                  { $eq: ["$recipient", me] },
+                  { $eq: ["$read", false] },
+                  ...(isAdmin ? [] : [{ $ne: ["$isBlocked", true] }]),
+                ],
+              },
               1,
               0,
             ],
@@ -39,14 +62,21 @@ async function listThreads(req, res) {
     { $sort: { "lastMessage.createdAt": -1 } },
   ]);
 
+  const partnerFields = isAdmin ? "name email role publicUserId" : "name role publicUserId";
   const populated = await Promise.all(
     threads.map(async (t) => {
-      const partner = await User.findById(t._id).select("name email role publicUserId");
+      const partner = await User.findById(t._id).select(partnerFields);
       return { partner, lastMessage: t.lastMessage, unread: t.unread };
     })
   );
 
-  res.json({ success: true, data: populated.filter((t) => t.partner) });
+  const visible = populated.filter((t) => {
+    if (!t.partner) return false;
+    if (!isAdmin && t.partner.role !== "admin") return false;
+    return true;
+  });
+
+  res.json({ success: true, data: visible });
 }
 
 /** GET /dm/:withUserId — get thread history between me and another user */
@@ -57,8 +87,8 @@ async function getThread(req, res) {
   const otherUser = await User.findById(other).select("name role publicUserId");
   if (!otherUser) throw new ApiError(404, "User not found");
 
-  if (req.user.role === "client" && otherUser.role !== "admin") {
-    throw new ApiError(403, "Clients can only direct-message admins");
+  if (req.user.role !== "admin" && otherUser.role !== "admin") {
+    throw new ApiError(403, "You can only direct-message admins");
   }
 
   const filter = {

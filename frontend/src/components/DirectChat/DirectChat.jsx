@@ -26,7 +26,7 @@ function timeStr(d) {
 export default function DirectChat({
   partnerId, partnerName, partnerRole,
   myId, myRole,
-  onClose, floating = false,
+  onClose, floating = false, height = "500px",
 }) {
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -43,7 +43,10 @@ export default function DirectChat({
     if (!partnerId) return;
     setLoading(true);
     dmApi.getThread(partnerId)
-      .then(({ data }) => setMessages(data.data.messages))
+      .then(({ data }) => {
+        setMessages(data.data.messages);
+        window.dispatchEvent(new CustomEvent("revora:dm-read"));
+      })
       .catch(() => {})
       .finally(() => setLoading(false));
   }, [partnerId]);
@@ -53,7 +56,7 @@ export default function DirectChat({
     if (!socket) return;
 
     const onProcessing = ({ messageId, recipientId, text: t, createdAt }) => {
-      if (recipientId !== partnerId) return;
+      if (String(recipientId) !== String(partnerId)) return;
       setMessages((prev) => {
         if (prev.find((m) => m._id === messageId)) return prev;
         return [
@@ -71,9 +74,16 @@ export default function DirectChat({
       });
     };
 
+    const isForThisThread = (msg) => {
+      const sId = String(msg?.sender?._id || msg?.sender || "");
+      const rId = String(msg?.recipient?._id || msg?.recipient || "");
+      const pId = String(partnerId || "");
+      const mId = String(myId || "");
+      return (sId === pId && rId === mId) || (sId === mId && rId === pId);
+    };
+
     const onDM = (msg) => {
-      const ids = [msg.sender?._id, msg.recipient?._id];
-      if (ids.includes(partnerId) || ids.includes(myId)) {
+      if (isForThisThread(msg)) {
         setMessages((prev) => {
           const exists = prev.find((m) => m._id === msg._id);
           if (exists) return prev.map((m) => (m._id === msg._id ? msg : m));
@@ -111,6 +121,7 @@ export default function DirectChat({
     };
 
     const onUnblocked = ({ messageId, message: unblockedMsg }) => {
+      if (unblockedMsg && !isForThisThread(unblockedMsg)) return;
       setMessages((prev) => {
         const exists = prev.find((m) => m._id === messageId);
         if (exists) return prev.map((m) => (m._id === messageId ? unblockedMsg : m));
@@ -202,7 +213,7 @@ export default function DirectChat({
         display: "flex", flexDirection: "column", background: "#fff",
         borderRadius: "1rem", border: "1px solid #E2E8F0", overflow: "hidden",
         boxShadow: "0 1px 3px rgba(15,23,42,0.05)",
-        height: "500px",
+        height,
       };
 
   const partnerStyle = ROLE_STYLE[partnerRole] ?? ROLE_STYLE.client;
@@ -255,7 +266,7 @@ export default function DirectChat({
           </div>
         ) : (
           messages.map((m) => {
-            const isMe = m.sender?._id === myId || m.sender === myId;
+            const isMe = String(m.sender?._id || m.sender) === String(myId);
             const sStyle = isMe ? myStyle : partnerStyle;
             const isDeleted = !!m.deletedAt;
             const isHeld = m.isBlocked && HELD_STATUSES.has(m.aiStatus);

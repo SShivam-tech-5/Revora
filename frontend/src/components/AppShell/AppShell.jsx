@@ -64,9 +64,9 @@ export default function AppShell({ children }) {
     };
   }, []);
 
-  /* Poll DM unread (admin only) */
+  /* Poll DM unread (admin & developer) */
   useEffect(() => {
-    if (user?.role !== "admin") return;
+    if (user?.role !== "admin" && user?.role !== "developer") return;
     let live = true;
     const poll = async () => {
       try {
@@ -79,11 +79,17 @@ export default function AppShell({ children }) {
     };
     poll();
     const id = setInterval(poll, 20000);
+    const onRead = () => poll();
+    window.addEventListener("revora:dm-read", onRead);
+    const socket = socketRef?.current;
+    if (socket) socket.on("dm:new", onRead);
     return () => {
       live = false;
       clearInterval(id);
+      window.removeEventListener("revora:dm-read", onRead);
+      if (socket) socket.off("dm:new", onRead);
     };
-  }, [user?.role]);
+  }, [user?.role, socketRef]);
 
   /* Poll pending AI alerts badge (admin only) */
   useEffect(() => {

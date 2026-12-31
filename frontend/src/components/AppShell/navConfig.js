@@ -16,6 +16,7 @@ export const NAV = {
   developer: [
     { to: "/developer",          label: "Overview",    icon: LayoutDashboard, end: true },
     { to: "/developer/projects", label: "My projects", icon: FolderKanban },
+    { to: "/developer/messages", label: "Messages",    icon: MessageSquare, badge: "dm" },
   ],
   client: [
     { to: "/client",          label: "Overview",    icon: LayoutDashboard, end: true },
