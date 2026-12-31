@@ -90,9 +90,9 @@ export default function Login({ defaultMode = "login" }) {
     if (role === "admin") {
       setLoginForm({ email: "admin1234@gmail.com", password: "Admin1234" });
     } else if (role === "developer") {
-      setLoginForm({ email: "bv323508@gmail.com", password: "password123" });
+      setLoginForm({ email: "dev1234@gmail.com", password: "Dev12345" });
     } else if (role === "client") {
-      setLoginForm({ email: "veramshivam620@gmail.com", password: "password123" });
+      setLoginForm({ email: "client1234@gmail.com", password: "Client1234" });
     }
   };
 
@@ -416,13 +416,19 @@ export default function Login({ defaultMode = "login" }) {
                 Client
               </button>
             </div>
-            <div className="mt-2.5 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-600">
-              <span className="truncate">
-                <strong className="text-slate-800 font-sans">Admin:</strong> admin1234@gmail.com
-              </span>
-              <span className="shrink-0">
-                <strong className="text-slate-800 font-sans">Pass:</strong> Admin1234
-              </span>
+            <div className="mt-2.5 pt-2.5 border-t border-slate-100 space-y-1 text-[11px] font-mono text-slate-600">
+              <div className="flex items-center justify-between gap-2">
+                <span className="truncate"><strong className="text-slate-800 font-sans">Admin:</strong> admin1234@gmail.com</span>
+                <span className="shrink-0">Admin1234</span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="truncate"><strong className="text-slate-800 font-sans">Dev:</strong> dev1234@gmail.com</span>
+                <span className="shrink-0">Dev12345</span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="truncate"><strong className="text-slate-800 font-sans">Client:</strong> client1234@gmail.com</span>
+                <span className="shrink-0">Client1234</span>
+              </div>
             </div>
           </div>
 
