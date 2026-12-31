@@ -17,5 +17,6 @@ router.post("/invitations/:token/accept", asyncHandler(adminC.acceptDeveloperInv
 
 router.post("/logout", protect, asyncHandler(c.logout));
 router.get("/me", protect, asyncHandler(c.me));
+router.patch("/change-password", protect, asyncHandler(c.changePassword));
 
 module.exports = router;

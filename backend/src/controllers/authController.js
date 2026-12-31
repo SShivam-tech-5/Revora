@@ -54,7 +54,8 @@ async function registerClient(req, res) {
         publicUserId: user.publicUserId,
         name: user.name,
         email: user.email,
-        role: user.role
+        role: user.role,
+        passwordChangedAt: user.passwordChangedAt,
       },
       accessToken,
       refreshToken
@@ -98,7 +99,8 @@ async function login(req, res) {
         publicUserId: user.publicUserId,
         name: user.name,
         email: user.email,
-        role: user.role
+        role: user.role,
+        passwordChangedAt: user.passwordChangedAt,
       },
       accessToken,
       refreshToken
@@ -113,11 +115,11 @@ async function forgotPassword(req, res) {
   }
 
   const user = await User.findOne({ email: normalizedEmail });
-  if (!user || !user.isActive) {
-    return res.json({
-      success: true,
-      message: "If an active account exists with that email, a password reset link has been sent.",
-    });
+  if (!user) {
+    throw new ApiError(404, "This email is not registered with Revora.");
+  }
+  if (!user.isActive) {
+    throw new ApiError(403, "This account is inactive. Please contact an administrator.");
   }
 
   const rawToken = crypto.randomBytes(32).toString("hex");
@@ -179,6 +181,7 @@ async function resetPassword(req, res) {
   }
 
   user.password = password;
+  user.passwordChangedAt = new Date();
   user.passwordResetTokenHash = undefined;
   user.passwordResetExpiresAt = undefined;
   user.refreshToken = undefined;
@@ -211,6 +214,75 @@ async function resetPassword(req, res) {
       ? "Password updated successfully. A confirmation email has been sent."
       : "Password updated successfully, though confirmation email delivery failed.",
     data: { confirmationEmailSent, confirmationEmailError },
+  });
+}
+
+async function changePassword(req, res) {
+  const { currentPassword, newPassword } = req.body || {};
+
+  if (!currentPassword || !newPassword) {
+    throw new ApiError(400, "Current password and new password are required");
+  }
+  if (String(newPassword).length < 8) {
+    throw new ApiError(400, "New password must be at least 8 characters");
+  }
+  if (currentPassword === newPassword) {
+    throw new ApiError(400, "New password must be different from your current password");
+  }
+
+  const user = await User.findById(req.user._id).select("+password +refreshToken");
+  if (!user) {
+    throw new ApiError(404, "User not found");
+  }
+  if (!user.isActive) {
+    throw new ApiError(403, "Account is inactive. Contact administrator.");
+  }
+
+  const matches = await user.comparePassword(currentPassword);
+  if (!matches) {
+    throw new ApiError(400, "Current password is incorrect");
+  }
+
+  user.password = newPassword;
+  user.passwordChangedAt = new Date();
+  const accessToken = signAccessToken(user);
+  const refreshToken = signRefreshToken(user);
+  user.refreshToken = refreshToken;
+  await user.save();
+
+  const clientUrl = resolveClientUrl(req);
+  const mail = buildPasswordChangedEmail({
+    name:      user.name,
+    changedAt: user.passwordChangedAt,
+    loginUrl:  `${clientUrl}/login`,
+  });
+
+  let confirmationEmailSent = false;
+  let confirmationEmailError = null;
+  try {
+    await sendMail({
+      to:      user.email,
+      subject: mail.subject,
+      text:    mail.text,
+      html:    mail.html,
+    });
+    confirmationEmailSent = true;
+  } catch (err) {
+    confirmationEmailError = err.message;
+  }
+
+  res.json({
+    success: true,
+    message: confirmationEmailSent
+      ? "Password updated successfully. A confirmation email has been sent."
+      : "Password updated successfully.",
+    data: {
+      accessToken,
+      refreshToken,
+      passwordChangedAt: user.passwordChangedAt,
+      confirmationEmailSent,
+      confirmationEmailError,
+    },
   });
 }
 
@@ -313,6 +385,7 @@ module.exports = {
   login,
   forgotPassword,
   resetPassword,
+  changePassword,
   refresh,
   logout,
   me,

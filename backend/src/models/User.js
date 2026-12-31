@@ -44,6 +44,7 @@ const userSchema = new mongoose.Schema({
   deactivatedAt: Date,
   lastLoginAt: Date,
   lastProjectActivityAt: Date,
+  passwordChangedAt: Date,
   refreshToken: {
     type: String,
     select: false

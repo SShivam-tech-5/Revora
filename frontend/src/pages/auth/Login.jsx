@@ -48,7 +48,6 @@ export default function Login({ defaultMode = "login" }) {
   const [loading, setLoading]       = useState(false);
   const [reactivateMsg, setReactivateMsg] = useState("");
   const [forgotOpen, setForgotOpen]       = useState(false);
-  const [forgotEmail, setForgotEmail]     = useState("");
   const [forgotLoading, setForgotLoading] = useState(false);
   const [forgotMsg, setForgotMsg]         = useState("");
   const [forgotErr, setForgotErr]         = useState("");
@@ -146,11 +145,11 @@ export default function Login({ defaultMode = "login" }) {
     }
   };
 
-  // Forgot password submission
+  // Forgot password submission — always uses the entered Work Email (verified in DB)
   const handleForgotPassword = async () => {
-    const emailToSend = (forgotEmail || loginForm.email || "").trim();
+    const emailToSend = (loginForm.email || "").trim();
     if (!emailToSend) {
-      setForgotErr("Enter your email address above or below first.");
+      setForgotErr("Enter your registered work email in the field above first.");
       return;
     }
     setForgotErr("");
@@ -158,7 +157,7 @@ export default function Login({ defaultMode = "login" }) {
     setForgotLoading(true);
     try {
       const { data } = await authApi.forgotPassword(emailToSend);
-      setForgotMsg(data.message || "Password reset link sent to your email.");
+      setForgotMsg(data.message || "Password reset link sent to your registered email.");
     } catch (err) {
       setForgotErr(getErrorMessage(err));
     } finally {
@@ -547,14 +546,16 @@ export default function Login({ defaultMode = "login" }) {
                   </div>
                 </div>
 
-                {/* Interactive Forgot Password Reset Panel */}
+                {/* Interactive Forgot Password Reset Panel (auto-uses registered Work Email) */}
                 {forgotOpen && (
                   <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900 space-y-2.5 animate-fade-in">
                     <p className="font-semibold flex items-center gap-1.5">
-                      <Info className="h-3.5 w-3.5 text-blue-600" /> Reset Password via Email
+                      <Info className="h-3.5 w-3.5 text-blue-600" /> Reset Password via Registered Email
                     </p>
                     <p className="text-slate-600 leading-relaxed">
-                      Enter your account email and we will send a secure 1-hour password reset link.
+                      {loginForm.email.trim()
+                        ? "We will automatically send a 1-hour reset link if this email is registered with an active Revora account."
+                        : "Enter your registered work email in the field above, then click Send Reset Link."}
                     </p>
                     {forgotErr && (
                       <div className="p-2 rounded-lg bg-red-50 border border-red-200 text-red-700 font-medium">
@@ -566,21 +567,17 @@ export default function Login({ defaultMode = "login" }) {
                         {forgotMsg}
                       </div>
                     )}
-                    <div className="flex gap-2">
-                      <input
-                        type="email"
-                        value={forgotEmail}
-                        onChange={(e) => setForgotEmail(e.target.value)}
-                        placeholder={loginForm.email || "you@company.com"}
-                        className="flex-1 rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 outline-none focus:border-blue-500"
-                      />
+                    <div className="flex items-center gap-2">
+                      <div className="flex-1 min-w-0 truncate rounded-lg border border-blue-200 bg-white/80 px-2.5 py-1.5 text-xs text-slate-700 font-mono">
+                        {loginForm.email.trim() || "Enter work email above"}
+                      </div>
                       <button
                         type="button"
                         onClick={handleForgotPassword}
-                        disabled={forgotLoading}
-                        className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold disabled:opacity-50"
+                        disabled={forgotLoading || !loginForm.email.trim()}
+                        className="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold disabled:opacity-50"
                       >
-                        {forgotLoading ? "Sending…" : "Send Link"}
+                        {forgotLoading ? "Sending…" : "Send Reset Link"}
                       </button>
                     </div>
                   </div>

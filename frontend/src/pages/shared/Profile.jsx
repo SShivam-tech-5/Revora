@@ -1,17 +1,22 @@
 import { useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
+import { authApi } from "../../api/endpoints";
+import { getErrorMessage, setTokens } from "../../api/client";
 import { PageHeader, Input, Button, Card, Banner, Divider } from "../../components/ui";
-import { User, Mail, Shield, Hash, Camera, Key, Save, Lock } from "lucide-react";
+import { User, Mail, Shield, Hash, Camera, Key, Save, Lock, Eye, EyeOff } from "lucide-react";
 
 export default function Profile() {
-  const { user } = useAuth();
-  const { success, error: toastError } = useToast();
+  const { user, setUser } = useAuth();
+  const { success } = useToast();
   const [nameForm,  setNameForm]  = useState({ name: user?.name || "" });
   const [passForm,  setPassForm]  = useState({ current: "", next: "", confirm: "" });
+  const [showPwd,   setShowPwd]   = useState({ current: false, next: false, confirm: false });
   const [saving,    setSaving]    = useState(false);
   const [savingPwd, setSavingPwd] = useState(false);
+  const [sendingReset, setSendingReset] = useState(false);
   const [error,     setError]     = useState("");
+  const [pwdMsg,    setPwdMsg]    = useState("");
 
   const roleGrad = {
     admin:     "bg-slate-900 text-white",
@@ -29,16 +34,70 @@ export default function Profile() {
     success("Profile updated successfully!");
   };
 
+  const toggleShow = (field) => {
+    setShowPwd((prev) => ({ ...prev, [field]: !prev[field] }));
+  };
+
+  const renderEyeButton = (field) => (
+    <button
+      type="button"
+      onClick={() => toggleShow(field)}
+      className="text-slate-400 hover:text-slate-600 transition-colors"
+      aria-label={showPwd[field] ? "Hide password" : "Show password"}
+    >
+      {showPwd[field] ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+    </button>
+  );
+
   const changePassword = async (e) => {
     e.preventDefault();
     setError("");
-    if (passForm.next !== passForm.confirm) { setError("Passwords don't match"); return; }
-    if (passForm.next.length < 8) { setError("Password must be at least 8 characters"); return; }
+    setPwdMsg("");
+
+    if (!passForm.current) { setError("Current password is required"); return; }
+    if (passForm.next.length < 8) { setError("New password must be at least 8 characters"); return; }
+    if (passForm.next !== passForm.confirm) { setError("New passwords don't match"); return; }
+    if (passForm.next === passForm.current) { setError("New password must be different from your current password"); return; }
+
     setSavingPwd(true);
-    await new Promise((r) => setTimeout(r, 800));
-    setSavingPwd(false);
-    success("Password changed successfully!");
-    setPassForm({ current: "", next: "", confirm: "" });
+    try {
+      const { data } = await authApi.changePassword({
+        currentPassword: passForm.current,
+        newPassword: passForm.next,
+      });
+      if (data?.data?.accessToken || data?.data?.refreshToken) {
+        setTokens(data.data.accessToken, data.data.refreshToken);
+      }
+      if (data?.data?.passwordChangedAt) {
+        setUser((prev) => prev ? { ...prev, passwordChangedAt: data.data.passwordChangedAt } : prev);
+      }
+      const msg = data?.message || "Password changed successfully!";
+      setPwdMsg(msg);
+      success(msg);
+      setPassForm({ current: "", next: "", confirm: "" });
+      setShowPwd({ current: false, next: false, confirm: false });
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setSavingPwd(false);
+    }
+  };
+
+  const sendResetToMyEmail = async () => {
+    if (!user?.email) return;
+    setError("");
+    setPwdMsg("");
+    setSendingReset(true);
+    try {
+      const { data } = await authApi.forgotPassword(user.email);
+      const msg = data?.message || `Password reset link sent to ${user.email}.`;
+      setPwdMsg(msg);
+      success(msg);
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setSendingReset(false);
+    }
   };
 
   return (
@@ -108,38 +167,62 @@ export default function Profile() {
 
       {/* Change password */}
       <Card className="p-6">
-        <div className="flex items-center gap-2 mb-5">
-          <div className="h-8 w-8 rounded-xl bg-blue-50 flex items-center justify-center">
-            <Lock className="h-4 w-4 text-blue-600" />
+        <div className="flex items-center justify-between gap-3 mb-5 flex-wrap">
+          <div className="flex items-center gap-2">
+            <div className="h-8 w-8 rounded-xl bg-blue-50 flex items-center justify-center">
+              <Lock className="h-4 w-4 text-blue-600" />
+            </div>
+            <div>
+              <h3 className="font-display font-bold text-slate-900">Change password</h3>
+              {user?.passwordChangedAt && (
+                <p className="text-[11px] font-mono text-slate-400">
+                  Last changed: {new Date(user.passwordChangedAt).toLocaleString()}
+                </p>
+              )}
+            </div>
           </div>
-          <h3 className="font-display font-bold text-slate-900">Change password</h3>
+          <button
+            type="button"
+            onClick={sendResetToMyEmail}
+            disabled={sendingReset}
+            className="text-xs font-semibold text-blue-600 hover:text-blue-700 hover:underline disabled:opacity-50"
+          >
+            {sendingReset ? "Sending reset link…" : "Send reset link to my email"}
+          </button>
         </div>
-        {error && <Banner variant="error" className="mb-4">{error}</Banner>}
+        {error && <Banner variant="error" className="mb-4" onClose={() => setError("")}>{error}</Banner>}
+        {pwdMsg && <Banner variant="success" className="mb-4" onClose={() => setPwdMsg("")}>{pwdMsg}</Banner>}
         <form onSubmit={changePassword} className="space-y-4">
           <Input
             label="Current password"
-            type="password"
+            type={showPwd.current ? "text" : "password"}
             value={passForm.current}
             onChange={(e) => setPassForm({ ...passForm, current: e.target.value })}
             placeholder="••••••••"
-            leftIcon={Key}
+            icon={Key}
+            rightIcon={renderEyeButton("current")}
+            autoComplete="current-password"
           />
           <Divider />
           <Input
             label="New password"
-            type="password"
+            type={showPwd.next ? "text" : "password"}
             value={passForm.next}
             onChange={(e) => setPassForm({ ...passForm, next: e.target.value })}
             placeholder="At least 8 characters"
-            leftIcon={Key}
+            icon={Key}
+            rightIcon={renderEyeButton("next")}
+            autoComplete="new-password"
           />
           <Input
             label="Confirm new password"
-            type="password"
+            type={showPwd.confirm ? "text" : "password"}
             value={passForm.confirm}
             onChange={(e) => setPassForm({ ...passForm, confirm: e.target.value })}
             placeholder="Repeat the new password"
-            leftIcon={Key}
+            icon={Key}
+            rightIcon={renderEyeButton("confirm")}
+            autoComplete="new-password"
           />
           <Button type="submit" variant="primary" disabled={savingPwd}>
             <Lock className="h-4 w-4" />
