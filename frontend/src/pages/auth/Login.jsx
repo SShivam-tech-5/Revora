@@ -88,7 +88,7 @@ export default function Login({ defaultMode = "login" }) {
     setActiveDemo(role);
     setError("");
     if (role === "admin") {
-      setLoginForm({ email: "veramshivam620@outlook.com", password: "SShiv@2003" });
+      setLoginForm({ email: "veramshivam620@outlook.com", password: "Admin1234" });
     } else if (role === "developer") {
       setLoginForm({ email: "bv323508@gmail.com", password: "password123" });
     } else if (role === "client") {
@@ -415,6 +415,14 @@ export default function Login({ defaultMode = "login" }) {
               >
                 Client
               </button>
+            </div>
+            <div className="mt-2.5 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-600">
+              <span className="truncate">
+                <strong className="text-slate-800 font-sans">Admin:</strong> veramshivam620@outlook.com
+              </span>
+              <span className="shrink-0">
+                <strong className="text-slate-800 font-sans">Pass:</strong> Admin1234
+              </span>
             </div>
           </div>
 
